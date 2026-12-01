@@ -21,7 +21,7 @@ TOPICS = {
 
 MAX_PER_CATEGORY = 15   # số bài tối đa giữ lại mỗi danh mục
 NEWS_PER_QUERY = 3      # số bài lấy mỗi lần chạy
-MODEL = "gemini-2.5-flash"
+MODEL = "gemini-3.0-flash"
 
 
 def fetch_google_news(query):
