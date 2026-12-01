@@ -6,11 +6,9 @@ import xml.etree.ElementTree as ET
 from google import genai
 from supabase import create_client
 
-# Kết nối Gemini và Supabase từ biến môi trường bảo mật
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 supabase = create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_KEY"])
 
-# 5 chuyên mục và từ khóa săn tin tương ứng
 TOPICS = {
     "dai-hoc": "tuyển sinh điểm chuẩn Đại học Cần Thơ An Giang D01",
     "gia-xe": "giá xe máy ô tô mới nhất Việt Nam",
@@ -20,14 +18,19 @@ TOPICS = {
 }
 
 def fetch_google_news(query):
-    encoded_q = urllib.parse.quote(query)
-    url = f"https://google.com{encoded_q}&hl=vi&gl=VN&ceid=VN:vi"
+    params = urllib.parse.urlencode({
+        "q": query,
+        "hl": "vi",
+        "gl": "VN",
+        "ceid": "VN:vi"
+    })
+    url = "https://google.com?" + params
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
     with urllib.request.urlopen(req) as response:
         xml_data = response.read()
     root = ET.fromstring(xml_data)
     items = []
-    for item in root.findall('./channel/item')[:3]: # Lấy 3 tin mới nhất mỗi lần quét
+    for item in root.findall('./channel/item')[:3]:
         items.append({
             "title": item.find('title').text,
             "url": item.find('link').text
@@ -35,7 +38,6 @@ def fetch_google_news(query):
     return items
 
 def process_and_save(category, title, url):
-    # Kiểm tra xem link bài viết đã tồn tại chưa
     existing = supabase.table("articles").select("id").eq("url", url).execute()
     if existing.data:
         return
@@ -59,7 +61,6 @@ def process_and_save(category, title, url):
         clean_json = response.text.strip().removeprefix("```json").removesuffix("```").strip()
         data = json.loads(clean_json)
         
-        # Lưu bài mới vào Supabase
         supabase.table("articles").insert({
             "category": category,
             "title": title,
@@ -71,10 +72,8 @@ def process_and_save(category, title, url):
             "quiz_answer": data["quiz_answer"]
         }).execute()
         
-        # Cơ chế "tự xóa bài cũ, giữ bài hay": Giữ tối đa 15 bài/chuyên mục
         all_articles = supabase.table("articles").select("id, ai_score, created_at").eq("category", category).order("ai_score", desc=True).order("created_at", desc=True).execute()
         if len(all_articles.data) > 15:
-            # Xóa những bài nằm ngoài top 15 bài điểm cao & mới nhất
             for old_item in all_articles.data[15:]:
                 supabase.table("articles").delete().eq("id", old_item["id"]).execute()
                 
