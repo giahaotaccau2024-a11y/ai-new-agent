@@ -21,7 +21,7 @@ TOPICS = {
 
 MAX_PER_CATEGORY = 15   # số bài tối đa giữ lại mỗi danh mục
 NEWS_PER_QUERY = 3      # số bài lấy mỗi lần chạy
-MODEL = "gemini-3.0-flash"
+MODEL = "gemini-3-flash-preview"
 
 
 def fetch_google_news(query):
@@ -111,7 +111,11 @@ def process_and_save(category, title, url):
             contents=build_prompt(title),
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                temperature=0.4,
+                # Gemini 3 dùng thinking_level thay cho thinking_budget.
+                # "low" đủ cho tác vụ tóm tắt/quiz ngắn, nhanh và rẻ hơn.
+                thinking_config=types.ThinkingConfig(thinking_level="low"),
+                # Giữ temperature mặc định (1.0): Google khuyến nghị không hạ
+                # thấp với Gemini 3 vì có thể gây lặp hoặc giảm chất lượng.
             ),
         )
         data = parse_ai_response(response.text)
